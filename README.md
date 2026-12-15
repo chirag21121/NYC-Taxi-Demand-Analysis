@@ -81,6 +81,55 @@ The `visualizations/` directory contains five project charts:
 - Monthly average fare.
 - Monthly average distance.
 
+## Frontend Dashboard
+
+An interactive analytics dashboard built with React, Vite, Tailwind CSS and Recharts.
+
+### Prerequisites
+- Node.js 18 or later
+- npm 9 or later
+
+### Running Locally
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173) in your browser.
+
+### Production Build
+
+```bash
+cd frontend
+npm run build
+npm run preview
+```
+
+### Notes
+- The dashboard uses static local data derived from actual Hive query results.
+- No live Hive or HDFS connection is required.
+- All five Python visualisation charts are embedded directly.
+- The `overrides` field in `frontend/package.json` forces Rollup to use its pure-WASM build (`@rollup/wasm-node`) to avoid native `.node` binary restrictions on some Windows environments.
+
+### Frontend Structure
+```text
+frontend/
+├── public/               # Visualisation PNG images
+├── src/
+│   ├── components/       # StatCard, Card, Sidebar, SectionHeader
+│   ├── data/             # projectData.js — all static chart data
+│   ├── sections/         # One component per dashboard section
+│   ├── App.jsx
+│   ├── main.jsx
+│   └── index.css
+├── package.json
+├── vite.config.js
+├── tailwind.config.js
+└── postcss.config.js
+```
+
 ## Future Scope
 - Machine learning-based taxi demand prediction.
 - Real-time demand forecasting.
