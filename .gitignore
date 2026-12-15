@@ -1,0 +1,11 @@
+
+.env
+*.log
+*.class
+*.csv
+*.parquet
+*.jar
+__pycache__/
+output/
+tmp/
+*.class

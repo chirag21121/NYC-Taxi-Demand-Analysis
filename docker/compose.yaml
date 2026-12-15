@@ -1,0 +1,122 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: hive-postgres
+    environment:
+      POSTGRES_DB: metastore_db
+      POSTGRES_USER: hive
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - hive_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hive -d metastore_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  metastore:
+    image: apache/hive:4.2.1
+    container_name: hive-metastore
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: metastore
+      DB_DRIVER: postgres
+      SERVICE_OPTS: >-
+        -Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver
+        -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://postgres:5432/metastore_db
+        -Djavax.jdo.option.ConnectionUserName=hive
+        -Djavax.jdo.option.ConnectionPassword=${POSTGRES_PASSWORD}
+    ports:
+      - "9083:9083"
+    volumes:
+      - ./postgresql-42.7.5.jar:/opt/hive/lib/postgresql-42.7.5.jar:ro
+      - warehouse:/opt/hive/data/warehouse
+
+
+  hiveserver2:
+    image: apache/hive:4.2.1
+    container_name: hive-server2
+    depends_on:
+      - metastore
+    environment:
+      SERVICE_NAME: hiveserver2
+     
+      HADOOP_CONF_DIR: /tmp
+      SERVICE_OPTS: >-
+        -Dhive.metastore.uris=thrift://metastore:9083
+    ports:
+      - "10000:10000"
+      - "10002:10002"
+    volumes:
+      - ./postgresql-42.7.5.jar:/opt/hive/lib/postgresql-42.7.5.jar:ro
+      - warehouse:/opt/hive/data/warehouse
+      - ./hadoop-conf/core-site.xml:/tmp/core-site.xml:ro
+      - ./hadoop-conf/hdfs-site.xml:/tmp/hdfs-site.xml:ro
+
+
+  hdfs-permissions:
+    image: apache/hive:4.2.1
+    container_name: hdfs-permissions
+    user: "0:0"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        mkdir -p /hadoop/dfs/name /hadoop/dfs/data
+        chown -R 1000:1000 /hadoop/dfs/name /hadoop/dfs/data
+    volumes:
+      - namenode_data:/hadoop/dfs/name
+      - datanode_data:/hadoop/dfs/data
+    restart: "no"
+
+  namenode:
+    image: apache/hadoop:3.4.1
+    container_name: hdfs-namenode
+    hostname: namenode
+    depends_on:
+      hdfs-permissions:
+        condition: service_completed_successfully
+    environment:
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+    command: >
+      /bin/bash -lc
+      "if [ ! -f /hadoop/dfs/name/current/VERSION ];
+      then hdfs namenode -format -nonInteractive;
+      fi;
+      exec hdfs namenode"
+    ports:
+      - "9870:9870"
+      - "8020:8020"
+    volumes:
+      - ./hadoop-conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop-conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - namenode_data:/hadoop/dfs/name
+    restart: unless-stopped
+
+  datanode:
+    image: apache/hadoop:3.4.1
+    container_name: hdfs-datanode
+    depends_on:
+      - namenode
+    environment:
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+    command: ["hdfs", "datanode"]
+    ports:
+      - "9864:9864"
+    volumes:
+      - ./hadoop-conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop-conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - datanode_data:/hadoop/dfs/data
+    restart: unless-stopped
+
+
+volumes:
+  hive_db:
+  warehouse:
+  namenode_data:
+  datanode_data:
